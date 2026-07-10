@@ -250,5 +250,17 @@ label.small{display:block; font-size:13px; font-weight:800; color:var(--ink-soft
 @keyframes fall{ to{ transform:translateY(112vh) rotate(360deg);} }
 @media (prefers-reduced-motion:reduce){ .confetti{display:none;} .modal .box{animation:none;} }
 
+/* ---------- avatar composite (dress-up) ---------- */
+.avatarwrap{position:relative; display:inline-block; line-height:1;}
+.av-hat{position:absolute; top:-.52em; left:50%; transform:translateX(-50%); font-size:.62em;}
+.av-buddy{position:absolute; bottom:-.12em; right:-.42em; font-size:.55em;}
+
+/* ---------- avatar builder swatches ---------- */
+.swatchrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:2px 0 6px;}
+.swatch{font-family:var(--body); font-size:30px; line-height:1; background:var(--card);
+        border:2px solid var(--line); border-radius:14px; padding:8px 10px; cursor:pointer;}
+.swatch:active{transform:scale(.94);}
+.swatch.sel{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
+
 .footnote{text-align:center; color:var(--ink-soft); font-size:12px; margin-top:16px;}
 .hidden{display:none !important;}

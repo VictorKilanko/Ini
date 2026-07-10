@@ -19,7 +19,7 @@ const SAVE_KEY = 'ini_save_v2';
 function defaultSave(){
   return { profile:null, gems:0, stars:0,
     inventory:{torch:0, map:0, shield:0, boost:0},
-    cosmetics:[], equipped:null, badges:[], completed:[],
+    cosmetics:[], equipped:{hat:null, buddy:null}, badges:[], completed:[],
     settings:{ sound:true, music:false, read:false, reduce:false, difficulty:'easy', theme:'auto' },
     stats:{ best:0, answered:0, correct:0 } };
 }
@@ -28,6 +28,17 @@ function load(){
   try{ const raw=localStorage.getItem(SAVE_KEY); if(raw){ S = Object.assign(defaultSave(), JSON.parse(raw));
         S.settings = Object.assign(defaultSave().settings, S.settings||{});
         S.inventory = Object.assign(defaultSave().inventory, S.inventory||{}); } }catch(e){ S=defaultSave(); }
+  // migrate old personality -> avatar
+  if(S.profile && !S.profile.avatar){
+    const p = S.profile.personalityId && PERSONALITIES.find(x=>x.id===S.profile.personalityId);
+    S.profile.avatar = { kind:'animal', animalId: p?p.id:'cat', perk: p?p.perk:'gems' };
+  }
+  // migrate old single equipped -> {hat,buddy}
+  if(!S.equipped || typeof S.equipped!=='object' || Array.isArray(S.equipped)){
+    const old = (typeof S.equipped==='string')?S.equipped:null;
+    S.equipped = {hat:null, buddy:null};
+    if(old){ const c=COSMETICS.find(x=>x.id===old); if(c&&c.slot) S.equipped[c.slot]=old; }
+  } else { if(!('hat' in S.equipped)) S.equipped.hat=null; if(!('buddy' in S.equipped)) S.equipped.buddy=null; }
   // one-time carry-over from v1
   if(!localStorage.getItem('ini_migrated_v1')){
     const g = +(localStorage.getItem('ini_gems')||0), b = +(localStorage.getItem('ini_best')||0);
@@ -135,8 +146,24 @@ function makeQ(subjects){ return SUBJECT_GEN[pick(subjects)](); }
 function charById(id){ return CHARACTERS.find(c=>c.id===id); }
 function personById(id){ return PERSONALITIES.find(p=>p.id===id); }
 function cosmeticById(id){ return COSMETICS.find(c=>c.id===id); }
-function equippedIcon(){ const c=cosmeticById(S.equipped); return c?c.icon:''; }
-function avatarIcon(){ const p=personById(S.profile&&S.profile.personalityId); return p?p.icon:'🙂'; }
+function powerById(id){ return POWERS.find(p=>p.id===id); }
+function currentPerk(){ return (S.profile && S.profile.avatar) ? S.profile.avatar.perk : ''; }
+function avatarEmoji(av){
+  if(!av) return '🙂';
+  if(av.kind==='animal'){ const p=personById(av.animalId); return p?p.icon:'🙂'; }
+  const h=av.human||{}; const base=HUMAN_BASES.find(b=>b.id===h.base)||HUMAN_BASES[0];
+  const skin=(SKIN_TONES.find(s=>s.id===h.skin)||SKIN_TONES[0]).mod;
+  const hair=base.adult ? (HAIR_STYLES.find(x=>x.id===h.hair)||HAIR_STYLES[0]).piece : '';
+  return base.icon + skin + hair;
+}
+function avatarHTML(av){
+  const hat=(S.equipped&&S.equipped.hat)?cosmeticById(S.equipped.hat):null;
+  const buddy=(S.equipped&&S.equipped.buddy)?cosmeticById(S.equipped.buddy):null;
+  return `<span class="avatarwrap"><span class="av-base">${avatarEmoji(av)}</span>`
+       + `${hat?`<span class="av-hat">${hat.icon}</span>`:''}`
+       + `${buddy?`<span class="av-buddy">${buddy.icon}</span>`:''}</span>`;
+}
+function avatarIcon(){ return avatarEmoji(S.profile&&S.profile.avatar); }
 
 /* ---------------- top bar ---------------- */
 function setTopbar(back){
@@ -185,7 +212,7 @@ function screenWelcome(){
   }
 }
 
-let onboard = {}; // {charId, personalityId} during setup
+let onboard = {}; // {charId, avatar} during setup
 function screenCharacters(isOnboard){
   applyAccent(); setTopbar(isOnboard ? screenWelcome : screenHub);
   const tiles = CHARACTERS.map(c=>`
@@ -202,34 +229,73 @@ function screenCharacters(isOnboard){
   </div>`);
   document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{ fx('tap');
     const id=b.dataset.id;
-    if(isOnboard){ onboard.charId=id; screenPersonalities(); }
+    if(isOnboard){ onboard.charId=id; screenAvatar(true,'animals'); }
     else { runStart(id); }   // switching: go straight to the quest intro
   });
 }
 
-function screenPersonalities(){
-  setTopbar(()=>screenCharacters(true));
-  const tiles = PERSONALITIES.map(p=>`
-    <button class="tile" data-id="${p.id}">
-      <span class="em">${p.icon}</span>
-      <div class="t">${esc(p.name)}</div>
-      <div class="s"><b>${esc(p.trait)}</b><br>${esc(p.perkText)}</div>
-    </button>`).join('');
+let hb = null; // human-builder working state {base,skin,hair,perk}
+function screenAvatar(isOnboard, tab){
+  tab = tab || 'animals';
+  setTopbar(isOnboard ? ()=>screenCharacters(true) : screenHub);
+  const proceed = (av)=>{ if(isOnboard){ onboard.avatar=av; screenName(); }
+                          else { S.profile.avatar=av; save(); fx('good'); screenHub(); } };
+  const toggle = `<div class="grid two" style="margin:0 0 10px">
+     <button class="btn ${tab==='animals'?'':'ghost'}" id="tab-a">🐾 Animals</button>
+     <button class="btn ${tab==='humans'?'':'ghost'}" id="tab-h">🧑 Humans</button></div>`;
+  let body='';
+  if(tab==='animals'){
+    body = `<div class="card"><div class="grid two">`+
+      PERSONALITIES.map(p=>`<button class="tile" data-id="${p.id}"><span class="em">${p.icon}</span>
+        <div class="t">${esc(p.name)}</div><div class="s"><b>${esc(p.trait)}</b><br>${esc(p.perkText)}</div></button>`).join('')
+      +`</div></div>`;
+  } else {
+    if(!hb) hb={base:'girl', skin:'', hair:'', perk:'hint'};
+    const curBase=HUMAN_BASES.find(b=>b.id===hb.base)||HUMAN_BASES[0];
+    const curSkin=(SKIN_TONES.find(s=>s.id===hb.skin)||SKIN_TONES[0]).mod;
+    const baseRow=HUMAN_BASES.map(b=>`<button class="swatch ${hb.base===b.id?'sel':''}" data-base="${b.id}">${b.icon}</button>`).join('');
+    const skinRow=SKIN_TONES.map(s=>`<button class="swatch ${hb.skin===s.id?'sel':''}" data-skin="${s.id}">${curBase.icon}${s.mod}</button>`).join('');
+    const hairRow= curBase.adult
+      ? HAIR_STYLES.map(h=>`<button class="swatch ${hb.hair===h.id?'sel':''}" data-hair="${h.id}">${curBase.icon}${curSkin}${h.piece}</button>`).join('')
+      : `<div class="s" style="color:var(--ink-soft);padding:6px">Hair styles are available for grown-up avatars 🙂</div>`;
+    const powerRow=POWERS.map(p=>`<button class="tile ${hb.perk===p.id?'sel':''}" data-perk="${p.id}" style="padding:10px">
+        <span class="em" style="font-size:26px;margin-bottom:2px">${p.icon}</span><div class="t" style="font-size:13px">${esc(p.name)}</div></button>`).join('');
+    const previewAv={kind:'human', human:{base:hb.base,skin:hb.skin,hair:hb.hair}, perk:hb.perk};
+    body=`<div class="card center">
+        <div style="font-size:72px">${avatarHTML(previewAv)}</div>
+        <label class="small">Who are you?</label><div class="swatchrow">${baseRow}</div>
+        <label class="small">Skin tone</label><div class="swatchrow">${skinRow}</div>
+        <label class="small">Hair</label><div class="swatchrow">${hairRow}</div>
+        <label class="small">Your special power</label><div class="grid three">${powerRow}</div>
+        <button class="btn lg block" id="use" style="margin-top:12px">Use this Avatar ✨</button>
+      </div>`;
+  }
   render(`<div class="page center">
-    <p class="kicker">Step 2 of 3</p>
-    <h2>What is your spirit?</h2>
-    <p class="lead">Your personality gives you a special power on the quest.</p>
-    <div class="card"><div class="grid two">${tiles}</div></div>
+    <p class="kicker">${isOnboard?'Step 2 of 3':'Your Avatar'}</p>
+    <h2>Choose your avatar</h2>
+    <p class="lead">Be an animal, or build a person. Your power helps on quests.</p>
+    ${toggle}${body}
   </div>`);
-  document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{ fx('tap'); onboard.personalityId=b.dataset.id; screenName(); });
+  document.getElementById('tab-a').onclick=()=>{ fx('tap'); screenAvatar(isOnboard,'animals'); };
+  document.getElementById('tab-h').onclick=()=>{ fx('tap'); screenAvatar(isOnboard,'humans'); };
+  if(tab==='animals'){
+    document.querySelectorAll('.tile[data-id]').forEach(b=>b.onclick=()=>{ fx('tap');
+      const p=personById(b.dataset.id); proceed({kind:'animal', animalId:p.id, perk:p.perk}); });
+  } else {
+    document.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{ fx('tap'); hb.base=b.dataset.base; screenAvatar(isOnboard,'humans'); });
+    document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{ fx('tap'); hb.skin=b.dataset.skin; screenAvatar(isOnboard,'humans'); });
+    document.querySelectorAll('[data-hair]').forEach(b=>b.onclick=()=>{ fx('tap'); hb.hair=b.dataset.hair; screenAvatar(isOnboard,'humans'); });
+    document.querySelectorAll('[data-perk]').forEach(b=>b.onclick=()=>{ fx('tap'); hb.perk=b.dataset.perk; screenAvatar(isOnboard,'humans'); });
+    document.getElementById('use').onclick=()=>{ proceed({kind:'human', human:{base:hb.base,skin:hb.skin,hair:hb.hair}, perk:hb.perk}); };
+  }
 }
 
 function screenName(){
-  setTopbar(screenPersonalities);
-  const c=charById(onboard.charId), p=personById(onboard.personalityId);
+  setTopbar(()=>screenAvatar(true,'animals'));
+  const c=charById(onboard.charId), av=onboard.avatar, pw=powerById(av.perk);
   render(`<div class="page center">
     <p class="kicker">Step 3 of 3</p>
-    <div style="font-size:56px">${p.icon}${c.icon}</div>
+    <div style="font-size:56px">${avatarHTML(av)} ${c.icon}</div>
     <h2>What is your name?</h2>
     <div class="card">
       <label class="small">Your hero name</label>
@@ -239,10 +305,10 @@ function screenName(){
     </div>
   </div>`);
   const inp=document.getElementById('nm'), pv=document.getElementById('preview');
-  const upd=()=>{ const nm=(inp.value.trim()||'Ini'); pv.innerHTML=`You are <b>${esc(nm)} the ${esc(p.trait)} ${esc(p.name)}</b>,<br>ready to become ${/^[aeiou]/i.test(c.title)?'an':'a'} <b>${esc(c.title)}</b>!`; };
+  const upd=()=>{ const nm=(inp.value.trim()||'Ini'); pv.innerHTML=`You are <b>${esc(nm)}</b>, a ${pw?esc(pw.name)+' ':''}hero ready to become ${/^[aeiou]/i.test(c.title)?'an':'a'} <b>${esc(c.title)}</b>!`; };
   inp.oninput=upd; upd();
   document.getElementById('go').onclick=()=>{
-    S.profile={ name:(inp.value.trim()||'Ini'), characterId:onboard.charId, personalityId:onboard.personalityId };
+    S.profile={ name:(inp.value.trim()||'Ini'), characterId:onboard.charId, avatar:onboard.avatar };
     save(); fx('good'); runStart(onboard.charId);
   };
 }
@@ -250,14 +316,14 @@ function screenName(){
 /* ---------------- hub ---------------- */
 function screenHub(){
   applyAccent(); setTopbar(null); stopSpeaking();
-  const p=personById(S.profile.personalityId), c=charById(S.profile.characterId);
+  const c=charById(S.profile.characterId), pw=powerById(currentPerk());
   render(`<div class="page">
     <div class="card">
       <div class="profile">
-        <div class="av">${p.icon}${equippedIcon()}</div>
+        <div class="av">${avatarHTML(S.profile.avatar)}</div>
         <div>
           <div class="who">${esc(S.profile.name)}</div>
-          <div class="sub">${esc(p.trait)} ${esc(p.name)} · ${esc(c.title)}</div>
+          <div class="sub">${pw?esc(pw.name)+' ':''}Hero · ${esc(c.title)}</div>
         </div>
       </div>
       <div class="hud" style="margin-top:14px">
@@ -270,8 +336,10 @@ function screenHub(){
     <div class="grid two" style="margin-top:4px">
       <button class="btn soft" id="shop">⭐ Shop</button>
       <button class="btn soft" id="trophy">🏆 Trophy Room</button>
-      <button class="btn ghost" id="two">👭 Two Players</button>
       <button class="btn ghost" id="switch">🔄 Switch Character</button>
+      <button class="btn ghost" id="avatar">🧑 Change Avatar</button>
+      <button class="btn ghost" id="two">👭 Two Players</button>
+      <button class="btn ghost" id="gear2">⚙️ Settings</button>
     </div>
   </div>`);
   document.getElementById('quest').onclick=()=>{ fx('tap'); runStart(S.profile.characterId); };
@@ -279,13 +347,15 @@ function screenHub(){
   document.getElementById('trophy').onclick=()=>{ fx('tap'); screenTrophy(); };
   document.getElementById('two').onclick=()=>{ fx('tap'); screenTwoSetup(); };
   document.getElementById('switch').onclick=()=>{ fx('tap'); screenCharacters(false); };
+  document.getElementById('avatar').onclick=()=>{ fx('tap'); screenAvatar(false,'animals'); };
+  document.getElementById('gear2').onclick=()=>{ fx('tap'); screenSettings(); };
 }
 
 /* ==========================================================================
    QUEST RUN
    ========================================================================== */
 let run = null;
-function personalityPerk(){ const p=personById(S.profile.personalityId); return p?p.perk:''; }
+function personalityPerk(){ return currentPerk(); }
 
 function runStart(charId){
   const c=charById(charId); S.profile.characterId=charId; save();
@@ -334,7 +404,8 @@ function pathHTML(){
   return h;
 }
 function chromeHTML(stage){
-  return `<div class="hud"><span class="chip gem">💎 ${S.gems}</span><span class="chip star">🌟 ${S.stars}</span><span class="chip">🔥 ${run.streak}</span></div>
+  return `<div class="center" style="font-size:30px;margin-bottom:2px">${avatarHTML(S.profile.avatar)}</div>
+    <div class="hud"><span class="chip gem">💎 ${S.gems}</span><span class="chip star">🌟 ${S.stars}</span><span class="chip">🔥 ${run.streak}</span></div>
     <div class="goalbar"><div class="g">🎯 ${esc(run.quest.title)}</div><div class="r">Win ${esc(run.quest.rewardName)} ${run.quest.rewardIcon}</div></div>
     <div class="path">${pathHTML()}</div>
     <div class="chapter"><div class="no">Chapter ${run.stageIndex+1} of ${run.quest.stages.length}</div><div class="nm">${stage.icon} ${esc(stage.name)}</div></div>
@@ -520,26 +591,28 @@ function screenShop(){
       <div class="em">${it.icon}</div><div class="nm">${esc(it.name)}</div>
       <div class="s" style="font-size:11px;color:var(--ink-soft)">${esc(it.desc)}</div>
       <div class="pr">${it.cost} 💎 · own ${S.inventory[k]}</div></div>`; }).join('');
-  const cosItems = COSMETICS.map(it=>{ const owned=S.cosmetics.includes(it.id), eq=S.equipped===it.id;
-    const cur=it.cur==='stars'?'🌟':'💎';
+  const cosBySlot = (slot)=> COSMETICS.filter(it=>it.slot===slot).map(it=>{
+    const owned=S.cosmetics.includes(it.id), eq=S.equipped[it.slot]===it.id, cur=it.cur==='stars'?'🌟':'💎';
     return `<div class="item ${owned?'owned':''}" data-cos="${it.id}">
       ${eq?`<span class="tag eq">On</span>`:owned?`<span class="tag">Own</span>`:''}
       <div class="em">${it.icon}</div><div class="nm">${esc(it.name)}</div>
       <div class="pr ${it.cur==='stars'?'star':''}">${owned?(eq?'Tap: take off':'Tap: wear'):it.cost+' '+cur}</div></div>`; }).join('');
   render(`<div class="page">
     <h2 class="center">⭐ Shop</h2>
+    ${S.profile?`<div class="center" style="font-size:60px;margin:2px 0">${avatarHTML(S.profile.avatar)}</div>`:''}
     <div class="hud"><span class="chip gem">💎 ${S.gems}</span><span class="chip star">🌟 ${S.stars}</span></div>
     <div class="card"><p class="kicker">Quest Perks — use these on adventures</p><div class="shelf">${perkItems}</div></div>
-    <div class="card"><p class="kicker">Companions & Style — wear them</p><div class="shelf">${cosItems}</div></div>
+    <div class="card"><p class="kicker">Hats & Style — tap to wear on your head</p><div class="shelf">${cosBySlot('hat')}</div></div>
+    <div class="card"><p class="kicker">Companions — tap to bring one along</p><div class="shelf">${cosBySlot('buddy')}</div></div>
   </div>`);
   document.querySelectorAll('[data-perk]').forEach(el=>el.onclick=()=>{ const k=el.dataset.perk, it=ITEMS[k];
     if(S.gems>=it.cost){ addGems(-it.cost); S.inventory[k]++; save(); fx('coin'); burst(6); screenShop(); }
     else { fx('oops'); el.querySelector('.pr').textContent=`Need ${it.cost-S.gems} more 💎`; } });
   document.querySelectorAll('[data-cos]').forEach(el=>el.onclick=()=>{ const it=cosmeticById(el.dataset.cos);
-    if(S.cosmetics.includes(it.id)){ S.equipped = S.equipped===it.id?null:it.id; save(); fx('tap'); screenShop(); }
+    if(S.cosmetics.includes(it.id)){ S.equipped[it.slot] = S.equipped[it.slot]===it.id?null:it.id; save(); fx('tap'); screenShop(); }
     else { const bal=it.cur==='stars'?S.stars:S.gems;
       if(bal>=it.cost){ if(it.cur==='stars') addStars(-it.cost); else addGems(-it.cost);
-        S.cosmetics.push(it.id); S.equipped=it.id; save(); fx('coin'); burst(6); screenShop(); }
+        S.cosmetics.push(it.id); S.equipped[it.slot]=it.id; save(); fx('coin'); burst(6); screenShop(); }
       else { fx('oops'); el.querySelector('.pr').textContent=`Need ${it.cost-bal} more ${it.cur==='stars'?'🌟':'💎'}`; } } });
 }
 

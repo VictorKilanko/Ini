@@ -41,18 +41,61 @@ const ITEMS = {
   boost:  { icon:'⭐', name:'Gem Boost',  desc:'Doubles gems for the rest of the chapter.',  cost:10, cur:'gems' },
 };
 
-/* ---------- cosmetics (companions / mounts / crowns) ---------- */
+/* ---------- cosmetics (things you WEAR on your avatar, in two slots) ----------
+   slot 'hat'   = worn on top of the head/face
+   slot 'buddy' = a companion or mount beside you                                */
 const COSMETICS = [
-  { id:'pet-cat',     icon:'🐱', name:'Pet Kitten',    cost:12, cur:'gems' },
-  { id:'pet-unicorn', icon:'🦄', name:'Pet Unicorn',   cost:16, cur:'gems' },
-  { id:'pet-dragon',  icon:'🐉', name:'Pet Dragon',    cost:16, cur:'gems' },
-  { id:'crown',       icon:'👑', name:'Royal Crown',   cost:20, cur:'gems' },
-  { id:'cape',        icon:'🦸', name:'Hero Cape',     cost:18, cur:'gems' },
-  { id:'ship',        icon:'⛵', name:'Sailing Ship',  cost:24, cur:'gems' },
-  { id:'rocket',      icon:'🚀', name:'Rocket',        cost:30, cur:'gems' },
-  { id:'medal',       icon:'🏅', name:'Gold Medal',    cost:10, cur:'stars' },
-  { id:'halo',        icon:'😇', name:'Kindness Halo', cost:8,  cur:'stars' },
-  { id:'wings',       icon:'🕊️', name:'Angel Wings',   cost:12, cur:'stars' },
+  { id:'crown',       icon:'👑', name:'Royal Crown',   cost:20, cur:'gems',  slot:'hat' },
+  { id:'tophat',      icon:'🎩', name:'Top Hat',       cost:14, cur:'gems',  slot:'hat' },
+  { id:'cap',         icon:'🧢', name:'Cool Cap',      cost:10, cur:'gems',  slot:'hat' },
+  { id:'bow',         icon:'🎀', name:'Pretty Bow',    cost:8,  cur:'gems',  slot:'hat' },
+  { id:'glasses',     icon:'🕶️', name:'Cool Shades',   cost:10, cur:'gems',  slot:'hat' },
+  { id:'flower',      icon:'🌸', name:'Flower Crown',  cost:9,  cur:'gems',  slot:'hat' },
+  { id:'halo',        icon:'😇', name:'Kindness Halo', cost:8,  cur:'stars', slot:'hat' },
+  { id:'wings',       icon:'🕊️', name:'Angel Wings',   cost:12, cur:'stars', slot:'hat' },
+  { id:'pet-cat',     icon:'🐱', name:'Pet Kitten',    cost:12, cur:'gems',  slot:'buddy' },
+  { id:'pet-dog',     icon:'🐶', name:'Pet Puppy',     cost:12, cur:'gems',  slot:'buddy' },
+  { id:'pet-unicorn', icon:'🦄', name:'Pet Unicorn',   cost:16, cur:'gems',  slot:'buddy' },
+  { id:'pet-dragon',  icon:'🐉', name:'Pet Dragon',    cost:16, cur:'gems',  slot:'buddy' },
+  { id:'cape',        icon:'🦸', name:'Hero Cape',     cost:18, cur:'gems',  slot:'buddy' },
+  { id:'ship',        icon:'⛵', name:'Sailing Ship',  cost:24, cur:'gems',  slot:'buddy' },
+  { id:'rocket',      icon:'🚀', name:'Rocket',        cost:30, cur:'gems',  slot:'buddy' },
+  { id:'medal',       icon:'🏅', name:'Gold Medal',    cost:10, cur:'stars', slot:'buddy' },
+];
+
+/* ---------- avatar building blocks ----------
+   Your avatar can be an Animal (above) OR a Human you build from these pieces.  */
+const HUMAN_BASES = [
+  { id:'girl',   icon:'👧', name:'Girl',   adult:false },
+  { id:'boy',    icon:'👦', name:'Boy',    adult:false },
+  { id:'person', icon:'🧑', name:'Person', adult:true },
+  { id:'woman',  icon:'👩', name:'Woman',  adult:true },
+  { id:'man',    icon:'👨', name:'Man',    adult:true },
+];
+const SKIN_TONES = [
+  { id:'',     mod:'',   name:'Default' },
+  { id:'light',mod:'🏻', name:'Light' },
+  { id:'fair', mod:'🏼', name:'Fair' },
+  { id:'medium',mod:'🏽',name:'Medium' },
+  { id:'tan',  mod:'🏾', name:'Tan' },
+  { id:'deep', mod:'🏿', name:'Deep' },
+];
+// hair pieces attach to grown-up bases (person/woman/man) via a joiner
+const HAIR_STYLES = [
+  { id:'',      piece:'',            name:'Default' },
+  { id:'curly', piece:'‍🦱',   name:'Curly' },
+  { id:'red',   piece:'‍🦰',   name:'Red' },
+  { id:'white', piece:'‍🦳',   name:'White' },
+  { id:'bald',  piece:'‍🦲',   name:'Bald' },
+];
+// the special powers an avatar can carry (animals get one automatically)
+const POWERS = [
+  { id:'shield', icon:'🛡️', name:'Brave',   text:'Start each quest with a Shield.' },
+  { id:'hint',   icon:'🔦', name:'Wise',    text:'Get a free Torch each chapter.' },
+  { id:'gems',   icon:'💎', name:'Lucky',   text:'+1 bonus gem on every 3-answer streak.' },
+  { id:'streak', icon:'🔥', name:'Steady',  text:'Keep your streak once after a slip-up.' },
+  { id:'map',    icon:'🗺️', name:'Clever',  text:'Start each quest with a Skip Map.' },
+  { id:'boost',  icon:'⭐', name:'Magical', text:'Start each quest with a Gem Boost.' },
 ];
 
 /* ---------- badges shown in the Trophy Room ---------- */
