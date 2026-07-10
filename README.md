@@ -1,24 +1,30 @@
-# 👑 Ini's Magic Math Kingdom
+# 👑 Ini Kingdom
 
-A sparkly little math game made with love for **Ini** 💖
+A learning-**quest** game made with love for **Ini** 💖
+
+The whole game is a quest: you choose an adventure, see the big reward up front,
+and answer questions to travel stage-by-stage until you win it!
 
 ## How to play
-Open `index.html` in any web browser (or play it online once GitHub Pages is on).
-1. Type your princess name.
-2. Pick a challenge: 🌸 **Little Fairy** (+ and −), 🦄 **Unicorn** (bigger + and −), or 👑 **Royal** (× times tables).
-3. Tap the magic crystal with the right answer!
-4. Collect 5 gems to earn a Crown Jewel and level up. 🎉
+Open `index.html` in any browser (or play online at the live link).
+1. Tap **Start a Quest**.
+2. **Pick your theme:** 👑 Princess · 🗺️ Adventure · 🕵️ Detective · 🧑‍⚕️ Doctor · 👩‍🏫 Teacher · ⚖️ Lawyer — each has its own big reward.
+3. **Choose what to practice** (one or more): ➕ Addition, ➖ Subtraction, ✖️ Multiplication, ➗ Division, 🔢 Counting, 🔺 Shapes, 🔬 Science, 📖 Reading — and pick Easy / Medium / Hard.
+4. Answer questions to move along the quest path. Clear each stage to reach the reward! 🎉
 
 ## Features
-- Bright princess-and-magic theme with floating sparkles ✨
-- Three difficulty levels for growing skills
-- Encouraging messages that use her name
-- Gentle "try again" when an answer is wrong (it shows the right one)
-- Streak counter, best-score saving, and confetti celebrations
-- Fun sound effects (with a mute button)
-- Works offline — no internet needed. Great on a tablet or computer.
+- 🎯 **The quest is front and center** — you always see the goal and the reward you're playing for.
+- 🗺️ **6 themes**, each with its own stages, clues, characters, and prize.
+- 📚 **8 subjects** across math, science, and reading — mix and match.
+- 🎚️ **Three levels** (Easy / Medium / Hard) that grow with her.
+- 💡 **Learns from mistakes** — every wrong answer shows a friendly step-by-step "here's how to get it."
+- ⬅ **Quit / Back button** any time during a game.
+- ⭐ **Gem Shop** — earn gems by answering, spend them on crowns, gowns, pets, and badges (and wear them!).
+- 👭 **Two-player race** — take turns, first to 7 correct wins.
+- 🎵 **Music toggle** and 🔊 sound effects.
+- 💾 Saves gems, unlocked items, and best score. Works fully offline.
 
 ## Tech
-One single `index.html` file. No installs, no dependencies. Pure HTML, CSS, and JavaScript.
+One single `index.html` file. Pure HTML, CSS, and JavaScript. No installs, no dependencies.
 
 Made for Ini by Dad. 💜
