@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ini's Magic Math Kingdom</title>
+<style>
+  :root{
+    --pink:#ff7ac6;
+    --pink-deep:#e84aa8;
+    --purple:#8a4dff;
+    --purple-deep:#6a2bd9;
+    --gold:#ffd447;
+    --gold-deep:#ffb300;
+    --cream:#fff6fb;
+    --ink:#4a1d5c;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; height:100%;}
+  body{
+    font-family:"Comic Sans MS","Segoe UI Rounded","Baloo 2",system-ui,sans-serif;
+    background:linear-gradient(160deg,#ffd6f0 0%,#e5c9ff 45%,#c9e0ff 100%);
+    color:var(--ink);
+    overflow:hidden;
+    user-select:none;
+    touch-action:manipulation;
+  }
+  /* floating sparkles background */
+  .bg-sparkle{
+    position:fixed; top:-40px; font-size:22px; opacity:.7;
+    animation:fall linear infinite; pointer-events:none; z-index:0;
+  }
+  @keyframes fall{
+    to{ transform:translateY(110vh) rotate(360deg); }
+  }
+  #app{
+    position:relative; z-index:1;
+    height:100%; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:16px; text-align:center;
+  }
+  .screen{width:100%; max-width:560px; animation:pop .4s ease;}
+  @keyframes pop{ from{ transform:scale(.85); opacity:0;} to{ transform:scale(1); opacity:1;} }
+
+  h1{
+    font-size:clamp(30px,8vw,52px); margin:.2em 0;
+    color:var(--purple-deep);
+    text-shadow:0 3px 0 #fff, 0 6px 14px rgba(138,77,255,.35);
+  }
+  .crown{font-size:clamp(46px,14vw,84px); filter:drop-shadow(0 6px 8px rgba(0,0,0,.15)); animation:bob 2.4s ease-in-out infinite;}
+  @keyframes bob{ 50%{ transform:translateY(-10px) rotate(-3deg);} }
+  .subtitle{font-size:clamp(15px,4vw,20px); color:var(--pink-deep); font-weight:bold; margin-bottom:18px;}
+
+  .card{
+    background:var(--cream);
+    border-radius:28px;
+    padding:22px 20px;
+    box-shadow:0 10px 30px rgba(138,77,255,.25), inset 0 0 0 4px #fff;
+    border:4px solid var(--pink);
+  }
+
+  label.small{display:block; font-size:15px; color:var(--purple); margin:14px 0 6px; font-weight:bold;}
+  input[type=text]{
+    width:100%; font-family:inherit; font-size:20px; text-align:center;
+    padding:12px; border-radius:16px; border:3px solid var(--purple);
+    background:#fff; color:var(--ink); outline:none;
+  }
+
+  .btn{
+    font-family:inherit; font-weight:bold; cursor:pointer;
+    border:none; border-radius:20px; padding:16px 22px;
+    font-size:clamp(18px,5vw,24px);
+    color:#fff; background:linear-gradient(180deg,var(--pink),var(--pink-deep));
+    box-shadow:0 6px 0 var(--pink-deep), 0 10px 18px rgba(232,74,168,.4);
+    transition:transform .08s, box-shadow .08s;
+    margin:6px;
+  }
+  .btn:active{ transform:translateY(4px); box-shadow:0 2px 0 var(--pink-deep); }
+  .btn.gold{ background:linear-gradient(180deg,var(--gold),var(--gold-deep)); box-shadow:0 6px 0 var(--gold-deep), 0 10px 18px rgba(255,179,0,.45); color:#6a4b00;}
+  .btn.purple{ background:linear-gradient(180deg,var(--purple),var(--purple-deep)); box-shadow:0 6px 0 var(--purple-deep), 0 10px 18px rgba(106,43,217,.4);}
+  .btn.big{ width:100%; padding:20px; font-size:clamp(22px,6vw,30px); }
+
+  .level-row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:6px;}
+  .level-btn{
+    flex:1 1 140px; font-family:inherit; cursor:pointer; font-weight:bold;
+    border-radius:20px; padding:16px 10px; font-size:18px; color:var(--ink);
+    background:#fff; border:4px solid var(--purple); transition:transform .1s;
+  }
+  .level-btn .emoji{display:block; font-size:34px; margin-bottom:4px;}
+  .level-btn:active{transform:scale(.95);}
+  .level-btn.sel{ background:linear-gradient(180deg,#fff,#ffe9f6); border-color:var(--pink-deep); box-shadow:0 0 0 4px rgba(232,74,168,.25);}
+
+  /* HUD */
+  .hud{
+    display:flex; justify-content:space-between; align-items:center;
+    width:100%; max-width:560px; margin-bottom:10px; font-weight:bold;
+  }
+  .hud .pill{
+    background:#fff; border:3px solid var(--gold); border-radius:999px;
+    padding:8px 14px; font-size:18px; box-shadow:0 4px 10px rgba(0,0,0,.08);
+  }
+  .streak-fire{color:var(--gold-deep);}
+
+  .crownbar{
+    width:100%; max-width:560px; height:22px; background:#fff;
+    border-radius:999px; border:3px solid var(--purple); overflow:hidden; margin-bottom:16px;
+  }
+  .crownbar > div{height:100%; width:0%; background:linear-gradient(90deg,var(--pink),var(--gold)); transition:width .4s;}
+
+  .question{
+    font-size:clamp(40px,13vw,72px); font-weight:bold; color:var(--purple-deep);
+    margin:8px 0 4px; text-shadow:0 3px 0 #fff;
+  }
+  .qhint{font-size:16px; color:var(--pink-deep); min-height:22px; margin-bottom:14px; font-weight:bold;}
+
+  .answers{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .ans{
+    font-family:inherit; font-weight:bold; cursor:pointer;
+    font-size:clamp(28px,8vw,40px); color:var(--ink);
+    background:linear-gradient(180deg,#fff,#ffeaf7);
+    border:4px solid var(--purple); border-radius:24px; padding:22px 10px;
+    box-shadow:0 6px 0 var(--purple-deep); transition:transform .08s, box-shadow .08s;
+  }
+  .ans:active{ transform:translateY(4px); box-shadow:0 2px 0 var(--purple-deep);}
+  .ans.correct{ background:linear-gradient(180deg,#c6ffd4,#7bef9e); border-color:#1fae4d; box-shadow:0 6px 0 #1fae4d; animation:goodshake .4s;}
+  .ans.wrong{ background:linear-gradient(180deg,#ffd6d6,#ff9c9c); border-color:#e23b3b; box-shadow:0 6px 0 #e23b3b; }
+  @keyframes goodshake{ 0%,100%{transform:scale(1);} 30%{transform:scale(1.12);} 60%{transform:scale(.97);} }
+
+  .feedback{font-size:clamp(20px,6vw,28px); font-weight:bold; min-height:40px; margin-top:16px; color:var(--purple-deep);}
+
+  .mute{
+    position:fixed; top:12px; right:12px; z-index:5;
+    font-size:26px; background:#fff; border:3px solid var(--purple);
+    border-radius:50%; width:52px; height:52px; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,.12);
+  }
+  .footer-note{margin-top:18px; font-size:13px; color:var(--purple); opacity:.8;}
+
+  /* celebration overlay */
+  #celebrate{
+    position:fixed; inset:0; z-index:10; display:none;
+    align-items:center; justify-content:center; flex-direction:column;
+    background:rgba(106,43,217,.35); backdrop-filter:blur(2px); text-align:center; padding:20px;
+  }
+  #celebrate .box{ background:var(--cream); border-radius:28px; padding:30px; border:5px solid var(--gold); box-shadow:0 12px 40px rgba(0,0,0,.3); animation:pop .4s;}
+  #celebrate h2{font-size:clamp(28px,8vw,44px); color:var(--pink-deep); margin:.2em 0;}
+  .confetti{position:fixed; top:-20px; font-size:24px; z-index:11; animation:fall linear forwards; pointer-events:none;}
+</style>
+</head>
+<body>
+<button class="mute" id="muteBtn" title="Sound on/off">🔊</button>
+<div id="app"></div>
+<div id="celebrate"><div class="box"><div style="font-size:70px">👑</div><h2 id="celebrateText">Level Up!</h2><p style="font-size:18px;color:var(--purple)">You are a Math Princess!</p><button class="btn gold big" onclick="closeCelebrate()">Keep Playing ✨</button></div></div>
+
+<script>
+/* ============================================================
+   Ini's Magic Math Kingdom  — a math game built with love 💖
+   Single file. No internet needed. Works on tablet & computer.
+   ============================================================ */
+
+const app = document.getElementById('app');
+let state = {
+  name: "Ini",
+  level: "easy",      // easy | medium | royal
+  score: 0,
+  gems: 0,            // fills the crown bar (0..5 per level)
+  streak: 0,
+  best: Number(localStorage.getItem('ini_best')||0),
+  answer: 0,
+  soundOn: true,
+  locked: false,
+};
+
+/* ---------- background sparkles ---------- */
+const sparkleChars = ["✨","⭐","💖","🌸","💎","🦄","👑"];
+for(let i=0;i<16;i++){
+  const s=document.createElement('div');
+  s.className='bg-sparkle';
+  s.textContent=sparkleChars[i%sparkleChars.length];
+  s.style.left=Math.random()*100+'vw';
+  s.style.animationDuration=(6+Math.random()*8)+'s';
+  s.style.animationDelay=(-Math.random()*10)+'s';
+  s.style.fontSize=(16+Math.random()*20)+'px';
+  document.body.appendChild(s);
+}
+
+/* ---------- sound (Web Audio, no files) ---------- */
+let actx=null;
+function beep(freq,dur,type){
+  if(!state.soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(.18,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+dur);
+    o.start(); o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+function happySound(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*90)); }
+function oopsSound(){ beep(300,.18,'sine'); setTimeout(()=>beep(220,.22,'sine'),120); }
+function levelSound(){ [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,.2,'triangle'),i*110)); }
+
+document.getElementById('muteBtn').onclick=()=>{
+  state.soundOn=!state.soundOn;
+  document.getElementById('muteBtn').textContent=state.soundOn?'🔊':'🔇';
+  if(state.soundOn) beep(660,.12,'triangle');
+};
+
+/* ---------- screens ---------- */
+function startScreen(){
+  app.innerHTML = `
+    <div class="screen">
+      <div class="crown">👑</div>
+      <h1>Magic Math Kingdom</h1>
+      <div class="subtitle">✨ A sparkly math adventure ✨</div>
+      <div class="card">
+        <label class="small">Princess name</label>
+        <input id="nameInput" type="text" value="${state.name}" maxlength="12" autocomplete="off">
+        <label class="small">Choose your challenge</label>
+        <div class="level-row" id="levelRow">
+          <button class="level-btn ${state.level==='easy'?'sel':''}" data-l="easy"><span class="emoji">🌸</span>Little Fairy<br><small>+ and −</small></button>
+          <button class="level-btn ${state.level==='medium'?'sel':''}" data-l="medium"><span class="emoji">🦄</span>Unicorn<br><small>bigger + −</small></button>
+          <button class="level-btn ${state.level==='royal'?'sel':''}" data-l="royal"><span class="emoji">👑</span>Royal<br><small>× times</small></button>
+        </div>
+        <button class="btn gold big" style="margin-top:18px" id="startBtn">Start Adventure! 🚀</button>
+        <div class="footer-note">Best crown score: ${state.best} 💎</div>
+      </div>
+    </div>`;
+  document.querySelectorAll('.level-btn').forEach(b=>{
+    b.onclick=()=>{ state.level=b.dataset.l; beep(600,.1,'triangle');
+      document.querySelectorAll('.level-btn').forEach(x=>x.classList.remove('sel'));
+      b.classList.add('sel');
+    };
+  });
+  document.getElementById('startBtn').onclick=()=>{
+    const n=document.getElementById('nameInput').value.trim();
+    state.name = n || "Ini";
+    state.score=0; state.gems=0; state.streak=0;
+    happySound();
+    nextQuestion();
+  };
+}
+
+/* ---------- question generator ---------- */
+function rnd(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=rnd(0,i); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function makeQuestion(){
+  let a,b,op,text,ans;
+  if(state.level==='easy'){
+    if(Math.random()<.5){ a=rnd(1,10); b=rnd(1,10); ans=a+b; op='+'; }
+    else { a=rnd(2,10); b=rnd(1,a); ans=a-b; op='−'; }
+  } else if(state.level==='medium'){
+    if(Math.random()<.5){ a=rnd(5,20); b=rnd(5,20); ans=a+b; op='+'; }
+    else { a=rnd(10,30); b=rnd(1,a); ans=a-b; op='−'; }
+  } else { // royal
+    if(Math.random()<.7){ a=rnd(2,9); b=rnd(2,9); ans=a*b; op='×'; }
+    else { a=rnd(10,25); b=rnd(1,a); ans=a-b; op='−'; }
+  }
+  text = `${a} ${op} ${b}`;
+  // build 4 answer options
+  const opts=new Set([ans]);
+  while(opts.size<4){
+    let d=ans+rnd(-Math.max(3,Math.round(ans*.3)), Math.max(3,Math.round(ans*.3)));
+    if(d<0) d=Math.abs(d)+1;
+    if(d!==ans) opts.add(d);
+  }
+  return { text, ans, options:shuffle([...opts]) };
+}
+
+const cheers=["Amazing, ","Brilliant, ","You did it, ","Sparkly work, ","Yay, ","So smart, ","Magical, "];
+const encourage=["Try again, you've got this ","Almost! Keep going ","Oops! You can do it "];
+
+function nextQuestion(){
+  state.locked=false;
+  const q=makeQuestion();
+  state.answer=q.ans;
+  const crownPct=(state.gems/5)*100;
+  app.innerHTML=`
+    <div class="hud">
+      <span class="pill">💎 ${state.score}</span>
+      <span class="pill streak-fire">🔥 ${state.streak}</span>
+    </div>
+    <div class="crownbar"><div style="width:${crownPct}%"></div></div>
+    <div class="screen">
+      <div class="question">${q.text} = ?</div>
+      <div class="qhint">Princess ${state.name}, tap the magic crystal! 💜</div>
+      <div class="answers" id="answers">
+        ${q.options.map(o=>`<button class="ans" data-v="${o}">${o}</button>`).join('')}
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>`;
+  document.querySelectorAll('.ans').forEach(btn=>{
+    btn.onclick=()=>checkAnswer(btn);
+  });
+}
+
+function checkAnswer(btn){
+  if(state.locked) return;
+  state.locked=true;
+  const val=Number(btn.dataset.v);
+  const fb=document.getElementById('feedback');
+  if(val===state.answer){
+    btn.classList.add('correct');
+    happySound();
+    state.score++; state.streak++; state.gems++;
+    burstConfetti();
+    fb.textContent=cheers[rnd(0,cheers.length-1)]+state.name+"! 🌟";
+    if(state.score>state.best){ state.best=state.score; localStorage.setItem('ini_best',state.best); }
+    if(state.gems>=5){
+      state.gems=0;
+      setTimeout(()=>levelUp(),700);
+    } else {
+      setTimeout(nextQuestion,1000);
+    }
+  } else {
+    btn.classList.add('wrong');
+    oopsSound();
+    state.streak=0;
+    // reveal the correct one
+    document.querySelectorAll('.ans').forEach(b=>{
+      if(Number(b.dataset.v)===state.answer) b.classList.add('correct');
+    });
+    fb.textContent=encourage[rnd(0,encourage.length-1)]+state.name+" 💖";
+    setTimeout(nextQuestion,1800);
+  }
+}
+
+/* ---------- celebration ---------- */
+function levelUp(){
+  levelSound();
+  bigConfetti();
+  document.getElementById('celebrateText').textContent=`${state.name}, you earned a Crown Jewel! 👑`;
+  document.getElementById('celebrate').style.display='flex';
+}
+function closeCelebrate(){
+  document.getElementById('celebrate').style.display='none';
+  beep(700,.12,'triangle');
+  nextQuestion();
+}
+
+function burstConfetti(){
+  for(let i=0;i<10;i++){
+    const c=document.createElement('div');
+    c.className='confetti';
+    c.textContent=sparkleChars[rnd(0,sparkleChars.length-1)];
+    c.style.left=Math.random()*100+'vw';
+    c.style.animationDuration=(1.2+Math.random()*1.2)+'s';
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),2600);
+  }
+}
+function bigConfetti(){
+  for(let i=0;i<40;i++){
+    setTimeout(()=>{
+      const c=document.createElement('div');
+      c.className='confetti';
+      c.textContent=sparkleChars[rnd(0,sparkleChars.length-1)];
+      c.style.left=Math.random()*100+'vw';
+      c.style.fontSize=(18+Math.random()*22)+'px';
+      c.style.animationDuration=(1.5+Math.random()*1.5)+'s';
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(),3200);
+    }, i*40);
+  }
+}
+
+/* ---------- go ---------- */
+startScreen();
+</script>
+</body>
+</html>
