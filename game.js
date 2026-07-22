@@ -361,11 +361,17 @@ function screenHub(){
 }
 
 /* ==========================================================================
-   QUEST RUN
-   ========================================================================== */
-let run = null;
-function personalityPerk(){ return currentPerk(); }
+   QUEST INTRO
+   --------------------------------------------------------------------------
+   Picks the difficulty, then hands off to startLevel() in world.js.
 
+   The old page-flipping quest engine used to live here — playStage(),
+   skillQuestion(), stageClear(), valuesEncounter(), finale() and a shared
+   `run` object. world.js replaced all of it when the game became a
+   side-scroller, and it sat dead for two rebuilds. Deleted 2026-07-22.
+   The live equivalents are startLevel/beginSegment/stationTask/finishLevel
+   in world.js — edit those, not a copy of this comment.
+   ========================================================================== */
 function runStart(charId){
   const c=charById(charId); S.profile.characterId=charId; save();
   applyAccent(c.accent);
@@ -392,199 +398,9 @@ function runStart(charId){
     document.querySelectorAll('#dl .tile').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); });
   document.getElementById('begin').onclick=()=>{ fx('good'); startLevel(charId, false); };
 }
-function grantStartPerks(){
-  const perk=personalityPerk();
-  if(perk==='shield') S.inventory.shield++;
-  else if(perk==='map') S.inventory.map++;
-  else if(perk==='boost') S.inventory.boost++;
-  save();
-}
-function quitQuest(){ run=null; stopSpeaking(); screenHub(); }
+
 function stopSpeaking(){ try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){} }
 
-function pathHTML(){
-  const st=run.quest.stages; let h='';
-  st.forEach((s,i)=>{ if(i>0) h+=`<div class="link ${i<=run.stageIndex?'done':''}"></div>`;
-    const cls=i<run.stageIndex?'done':(i===run.stageIndex?'current':'');
-    h+=`<div class="node ${cls}">${s.icon}</div>`; });
-  return h;
-}
-function chromeHTML(stage){
-  return `<div class="center" style="font-size:30px;margin-bottom:2px">${avatarHTML(S.profile.avatar)}</div>
-    <div class="hud"><span class="chip gem">💎 ${S.gems}</span><span class="chip star">🌟 ${S.stars}</span><span class="chip">🔥 ${run.streak}</span></div>
-    <div class="goalbar"><div class="g">🎯 ${esc(run.quest.title)}</div><div class="r">Win ${esc(run.quest.rewardName)} ${run.quest.rewardIcon}</div></div>
-    <div class="path">${pathHTML()}</div>
-    <div class="chapter"><div class="no">Chapter ${run.stageIndex+1} of ${run.quest.stages.length}</div><div class="nm">${stage.icon} ${esc(stage.name)}</div></div>
-    <div class="purpose">${esc(stage.purpose)}</div>`;
-}
-
-function playStage(){
-  const stage=run.quest.stages[run.stageIndex];
-  run.stage=stage; run.done=0; run.boost=false; run.shieldArmed=false;
-  setTopbar(quitQuest);
-  if(personalityPerk()==='hint' && stage.type==='skill'){ S.inventory.torch++; save(); }
-  if(stage.type==='skill') skillQuestion();
-  else if(stage.type==='values') valuesEncounter();
-  else finale();
-}
-
-/* ---------------- skill stage ---------------- */
-function toolbarHTML(){
-  const t=(k)=>`<button class="tool" id="tool-${k}" data-n="${S.inventory[k]}"><span>${ITEMS[k].icon}</span><span class="cnt">${S.inventory[k]}</span></button>`;
-  return `<div class="toolbar">${t('torch')}${t('map')}${t('shield')}${t('boost')}</div>`;
-}
-function wireToolbar(){
-  document.getElementById('tool-torch').onclick=useTorch;
-  document.getElementById('tool-map').onclick=useMap;
-  document.getElementById('tool-shield').onclick=useShield;
-  document.getElementById('tool-boost').onclick=useBoost;
-}
-function skillQuestion(){
-  const stage=run.stage; run.locked=false; run.q=makeQ(stage.subjects); run.torched=false;
-  const built = stage.build.repeat(run.done) + '◻️'.repeat(stage.count-run.done);
-  render(`<div class="page">
-    ${chromeHTML(stage)}
-    <div class="buildrow">${built}</div>
-    <div class="progressdots">${run.done} / ${stage.count} collected</div>
-    <div class="card">
-      <div class="qwrap"><div class="question">${run.q.qhtml}</div></div>
-      <div class="center"><button class="readbtn" id="read">🔊 Read to me</button></div>
-      <div class="answers" id="answers">
-        ${run.q.options.map(o=>`<button class="ans" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
-      </div>
-      <div class="feedback" id="fb" aria-live="polite" aria-atomic="true"></div>
-      <div class="explain" id="ex" aria-live="polite" aria-atomic="true"></div>
-      ${toolbarHTML()}
-    </div>
-  </div>`);
-  document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerSkill(b));
-  document.getElementById('read').onclick=()=>{ fx('tap'); speak(run.q.say); };
-  wireToolbar();
-  if(S.settings.read) speak(run.q.say);
-  if(run.shieldArmed) markShield();
-}
-function markShield(){ const t=document.getElementById('tool-shield'); if(t) t.classList.add('active'); }
-function answerSkill(btn){
-  if(run.locked) return; run.locked=true;
-  const fb=document.getElementById('fb');
-  const ok = btn.dataset.v===run.q.answer;
-  S.stats.answered++;
-  if(ok){
-    btn.classList.add('correct'); fx('good'); burst(5);
-    S.stats.correct++; run.streak++; if(run.streak>S.stats.best) S.stats.best=run.streak;
-    let g = run.boost?2:1, bonus=0;
-    addGems(g);
-    if((personalityPerk()==='gems') && run.streak%3===0){ addGems(1); bonus=1; }
-    run.done++;
-    fb.textContent = `${pick(['Great job','Well done','Yes','Brilliant','Superb'])}, ${S.profile.name}! +${g+bonus} 💎`;
-    save();
-    if(run.done>=run.stage.count) setTimeout(stageClear, 850);
-    else setTimeout(skillQuestion, 950);
-  } else {
-    if(run.shieldArmed){ // shield protects streak
-      run.shieldArmed=false;
-      btn.classList.add('wrong');
-      revealCorrect(); fb.textContent=`🛡️ Your Shield saved your streak!`;
-      showExplain(); setTimeout(skillQuestion, 2600); save(); return;
-    }
-    if(personalityPerk()==='streak' && !run.usedStreakSaver){ run.usedStreakSaver=true; }
-    else run.streak=0;
-    btn.classList.add('wrong'); fx('oops'); revealCorrect();
-    fb.textContent=`Not quite — here's how 👇`;
-    showExplain();
-    setTimeout(skillQuestion, 3400); save();
-  }
-}
-function revealCorrect(){ document.querySelectorAll('.ans').forEach(b=>{ if(b.dataset.v===run.q.answer) b.classList.add('correct'); }); }
-function showExplain(){ const ex=document.getElementById('ex'); ex.innerHTML=`💡 <b>How to get it:</b> ${esc(run.q.explain)}`; ex.classList.add('show'); }
-function stageClear(){
-  const stage=run.stage; fx('star');
-  if(stage.reward){ if(stage.reward.gems) addGems(stage.reward.gems); if(stage.reward.stars) addStars(stage.reward.stars); }
-  run.stageIndex++;
-  const nx=run.quest.stages[run.stageIndex];
-  const fb=document.getElementById('fb');
-  if(fb){ fb.textContent = `⭐ Chapter complete! ${stage.reward&&stage.reward.gems?`+${stage.reward.gems} 💎`:''}`; }
-  setTimeout(playStage, 900);
-}
-
-/* ---------------- perks ---------------- */
-function useTorch(){ if(S.inventory.torch<=0||run.locked||run.torched) { fx('oops'); return; }
-  const wrong=[...document.querySelectorAll('.ans')].filter(b=>b.dataset.v!==run.q.answer && !b.classList.contains('gone'));
-  shuffle(wrong).slice(0,2).forEach(b=>b.classList.add('gone'));
-  run.torched=true; S.inventory.torch--; save(); fx('tap'); refreshToolCount('torch'); }
-function useMap(){ if(S.inventory.map<=0||run.locked){ fx('oops'); return; }
-  S.inventory.map--; save(); fx('coin'); run.locked=true;
-  const fb=document.getElementById('fb'); if(fb) fb.textContent='🗺️ Skipped this one — moving on!';
-  run.done++; refreshToolCount('map');
-  if(run.done>=run.stage.count) setTimeout(stageClear,700); else setTimeout(skillQuestion,800); }
-function useShield(){ if(S.inventory.shield<=0||run.shieldArmed){ fx('oops'); return; }
-  S.inventory.shield--; run.shieldArmed=true; save(); fx('tap'); refreshToolCount('shield'); markShield(); }
-function useBoost(){ if(S.inventory.boost<=0||run.boost){ fx('oops'); return; }
-  S.inventory.boost--; run.boost=true; save(); fx('coin'); refreshToolCount('boost');
-  const t=document.getElementById('tool-boost'); if(t) t.classList.add('active'); }
-function refreshToolCount(k){ const t=document.getElementById('tool-'+k); if(t){ t.dataset.n=S.inventory[k];
-  t.querySelector('.cnt').textContent=S.inventory[k]; } }
-
-/* ---------------- values encounter ---------------- */
-function valuesEncounter(){
-  const stage=run.stage; run.locked=false; const card=pick(VALUES); run.vcard=card;
-  render(`<div class="page">
-    ${chromeHTML(stage)}
-    <div class="card">
-      <div style="font-size:48px" class="center">${stage.icon}</div>
-      <div class="qwrap"><div class="question" style="font-size:clamp(20px,5.2vw,28px)">${esc(card.q)}</div></div>
-      <div class="center"><button class="readbtn" id="read">🔊 Read to me</button></div>
-      <div class="answers" id="answers">
-        ${card.o.map(o=>`<button class="ans" data-v="${esc(o)}" style="font-size:clamp(15px,4vw,19px)">${esc(o)}</button>`).join('')}
-      </div>
-      <div class="feedback" id="fb" aria-live="polite" aria-atomic="true"></div>
-      <div class="explain" id="ex" aria-live="polite" aria-atomic="true"></div>
-    </div>
-  </div>`);
-  document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerValues(b));
-  document.getElementById('read').onclick=()=>{ fx('tap'); speak(card.q); };
-  if(S.settings.read) speak(card.q);
-}
-function answerValues(btn){
-  if(run.locked) return; run.locked=true;
-  const card=run.vcard, fb=document.getElementById('fb'), ex=document.getElementById('ex');
-  const ok = btn.dataset.v===card.a;
-  document.querySelectorAll('.ans').forEach(b=>{ if(b.dataset.v===card.a) b.classList.add('correct'); });
-  if(ok){ btn.classList.add('correct'); fx('star'); burst(6);
-    if(run.stage.reward&&run.stage.reward.stars) addStars(run.stage.reward.stars);
-    fb.textContent=`🌟 +${(run.stage.reward&&run.stage.reward.stars)||1} Honor Star!`;
-  } else { btn.classList.add('wrong'); fx('oops'); fb.textContent=`The kind choice is highlighted 💛`; }
-  ex.innerHTML=`💛 ${esc(card.ex)}`; ex.classList.add('show');
-  run.stageIndex++; setTimeout(playStage, ok?2200:3200);
-}
-
-/* ---------------- finale ---------------- */
-function finale(){
-  const stage=run.stage, c=run.char, q=run.quest;
-  if(stage.reward&&stage.reward.gems) addGems(stage.reward.gems);
-  let newBadge=false;
-  if(stage.reward&&stage.reward.badge && !S.badges.includes(stage.reward.badge)){ S.badges.push(stage.reward.badge); newBadge=true; }
-  if(!S.completed.includes(q.id)) S.completed.push(q.id);
-  save(); fx('win'); bigConfetti(); stopSpeaking(); setTopbar(null);
-  const badge=BADGES[stage.reward&&stage.reward.badge];
-  $modal().innerHTML=`<div class="box">
-    <div style="font-size:74px">${c.icon}</div>
-    <p class="kicker">Quest Complete</p>
-    <h2>You won ${esc(q.rewardName)}!</h2>
-    <div style="font-size:60px;margin:6px 0">${q.rewardIcon}</div>
-    <p class="lead">Amazing work, ${esc(S.profile.name)}! You earned <b>+${(stage.reward&&stage.reward.gems)||0} 💎</b>.</p>
-    ${badge?`<p style="font-weight:800;color:var(--accent)">${newBadge?'🏅 New badge unlocked:':'🏅 Badge:'} ${badge.icon} ${esc(badge.name)}</p>`:''}
-    <div class="grid two" style="margin-top:12px">
-      <button class="btn" id="m-again">▶ New Quest</button>
-      <button class="btn soft" id="m-trophy">🏆 Trophies</button>
-    </div>
-    <button class="btn ghost block" id="m-home" style="margin-top:8px">🏠 Home</button>
-  </div>`;
-  $modal().classList.add('show');
-  document.getElementById('m-again').onclick=()=>{ fx('tap'); closeModal(); screenCharacters(false); };
-  document.getElementById('m-trophy').onclick=()=>{ fx('tap'); closeModal(); screenTrophy(); };
-  document.getElementById('m-home').onclick=()=>{ fx('tap'); closeModal(); run=null; screenHub(); };
-}
 function closeModal(){ $modal().classList.remove('show'); $modal().innerHTML=''; }
 
 /* ==========================================================================
