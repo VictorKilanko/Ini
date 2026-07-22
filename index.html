@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#faf4e8">
 <meta name="description" content="Ini's Quest — a Storybook learning-adventure game for kids. Choose a character, go on a quest, and learn math, reading, science, and more.">
 <title>Ini's Quest</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.json">
 </head>
 <body>
   <!-- top bar (rendered by game.js) -->
@@ -20,6 +21,14 @@
 
   <!-- data first, then engine (classic scripts so it also works offline) -->
   <script src="content.js"></script>
+  <script src="levels.js"></script>
+  <script src="engine.js"></script>
   <script src="game.js"></script>
+  <script src="world.js"></script>
+  <script>
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+    }
+  </script>
 </body>
 </html>

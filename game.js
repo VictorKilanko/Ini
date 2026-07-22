@@ -15,9 +15,10 @@ function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 function seq(f,t){ const a=[]; for(let i=f;i<=t;i++) a.push(i); return a; }
 
 /* ---------------- save / load ---------------- */
-const SAVE_KEY = 'ini_save_v2';
+const SAVE_KEY = 'ini_save_v3';
+const OLD_KEYS = ['ini_save_v2'];
 function defaultSave(){
-  return { profile:null, gems:0, stars:0,
+  return { profile:null, gems:0, stars:0, journey:null,
     inventory:{torch:0, map:0, shield:0, boost:0},
     cosmetics:[], equipped:{hat:null, buddy:null}, badges:[], completed:[],
     settings:{ sound:true, music:false, read:false, reduce:false, difficulty:'easy', theme:'auto' },
@@ -25,7 +26,10 @@ function defaultSave(){
 }
 let S = defaultSave();
 function load(){
-  try{ const raw=localStorage.getItem(SAVE_KEY); if(raw){ S = Object.assign(defaultSave(), JSON.parse(raw));
+  // read v3; fall back to the newest older save so nobody loses gems/badges
+  try{ let raw=localStorage.getItem(SAVE_KEY);
+       if(!raw){ for(const k of OLD_KEYS){ const o=localStorage.getItem(k); if(o){ raw=o; break; } } }
+       if(raw){ S = Object.assign(defaultSave(), JSON.parse(raw));
         S.settings = Object.assign(defaultSave().settings, S.settings||{});
         S.inventory = Object.assign(defaultSave().inventory, S.inventory||{}); } }catch(e){ S=defaultSave(); }
   // migrate old personality -> avatar
@@ -112,7 +116,7 @@ function genAdd(){ const r=diff(); const a=rnd(r.addLo,r.addHi), b=rnd(r.addLo,r
   const ex = b<=6 ? `Start at ${a} and count up ${b}: ${seq(a+1,a+b).join(', ')}. So ${a} + ${b} = ${ans}!`
                   : `Put ${a} and ${b} together to make ${ans}.`;
   return Q(`${a} + ${b} = ?`, `${a} plus ${b}?`, ans, numOptions(ans), ex); }
-function genSub(){ const r=diff(); const a=rnd(Math.max(2,r.addLo),r.addHi), b=rnd(0,a), ans=a-b;
+function genSub(){ const r=diff(); const a=rnd(Math.max(3,r.addLo),r.addHi), b=rnd(1,a-1), ans=a-b;
   const ex = b<=6 ? `Start at ${a} and count down ${b}: ${seq(a-b,a-1).reverse().join(', ')}. So ${a} − ${b} = ${ans}!`
                   : `Take ${b} away from ${a} to get ${ans}.`;
   return Q(`${a} − ${b} = ?`, `${a} minus ${b}?`, ans, numOptions(ans), ex); }
@@ -183,7 +187,8 @@ function setTopbar(back){
 }
 
 /* ---------------- render helper ---------------- */
-function render(html){ $app().innerHTML = html; }
+/* every screen change drops quest layout mode; mountMap re-adds it */
+function render(html){ document.body.classList.remove('inquest'); $app().innerHTML = html; }
 function hubTarget(){ return S.profile ? screenHub : screenWelcome; }
 
 /* ==========================================================================
@@ -332,7 +337,9 @@ function screenHub(){
         <span class="chip">🏅 ${S.badges.length}</span>
       </div>
     </div>
-    <button class="btn lg block" id="quest">Go on a Quest ${c.quest.rewardIcon}</button>
+    ${(S.journey && S.journey.charId)?`<button class="btn lg block" id="resume">▶ Continue your Journey ${(charById(S.journey.charId)||c).icon}</button>
+      <button class="btn ghost block" id="quest">Start a New Journey ${c.quest.rewardIcon}</button>`
+     :`<button class="btn lg block" id="quest">Go on a Journey ${c.quest.rewardIcon}</button>`}
     <div class="grid two" style="margin-top:4px">
       <button class="btn soft" id="shop">⭐ Shop</button>
       <button class="btn soft" id="trophy">🏆 Trophy Room</button>
@@ -342,7 +349,9 @@ function screenHub(){
       <button class="btn ghost" id="gear2">⚙️ Settings</button>
     </div>
   </div>`);
-  document.getElementById('quest').onclick=()=>{ fx('tap'); runStart(S.profile.characterId); };
+  document.getElementById('quest').onclick=()=>{ fx('tap'); S.journey=null; save(); runStart(S.profile.characterId); };
+  const rz=document.getElementById('resume');
+  if(rz) rz.onclick=()=>{ fx('good'); startLevel(S.journey.charId, true); };
   document.getElementById('shop').onclick=()=>{ fx('tap'); screenShop(); };
   document.getElementById('trophy').onclick=()=>{ fx('tap'); screenTrophy(); };
   document.getElementById('two').onclick=()=>{ fx('tap'); screenTwoSetup(); };
@@ -362,7 +371,7 @@ function runStart(charId){
   applyAccent(c.accent);
   // quest intro screen with difficulty picker
   setTopbar(screenHub);
-  const stages=c.quest.stages;
+  const lv=levelFor(c), stages=lv.segments;
   const preview=stages.map((s,i)=>`<div class="node ${i===0?'current':''}">${s.icon}</div>${i<stages.length-1?'<div class="link"></div>':''}`).join('');
   const dl=[['easy','🌸 Easy'],['medium','🦄 Medium'],['hard','👑 Hard']]
     .map(([k,l])=>`<button class="tile ${S.settings.difficulty===k?'sel':''}" data-l="${k}" style="padding:12px">${l}</button>`).join('');
@@ -381,10 +390,7 @@ function runStart(charId){
   </div>`);
   document.querySelectorAll('#dl .tile').forEach(b=>b.onclick=()=>{ fx('tap'); S.settings.difficulty=b.dataset.l; save();
     document.querySelectorAll('#dl .tile').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); });
-  document.getElementById('begin').onclick=()=>{ fx('good');
-    run={ char:c, quest:c.quest, stageIndex:0, done:0, streak:0, boost:false, shieldArmed:false, usedStreakSaver:false, q:null, locked:false };
-    grantStartPerks(); playStage();
-  };
+  document.getElementById('begin').onclick=()=>{ fx('good'); startLevel(charId, false); };
 }
 function grantStartPerks(){
   const perk=personalityPerk();
@@ -446,8 +452,8 @@ function skillQuestion(){
       <div class="answers" id="answers">
         ${run.q.options.map(o=>`<button class="ans" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
       </div>
-      <div class="feedback" id="fb"></div>
-      <div class="explain" id="ex"></div>
+      <div class="feedback" id="fb" aria-live="polite" aria-atomic="true"></div>
+      <div class="explain" id="ex" aria-live="polite" aria-atomic="true"></div>
       ${toolbarHTML()}
     </div>
   </div>`);
@@ -531,8 +537,8 @@ function valuesEncounter(){
       <div class="answers" id="answers">
         ${card.o.map(o=>`<button class="ans" data-v="${esc(o)}" style="font-size:clamp(15px,4vw,19px)">${esc(o)}</button>`).join('')}
       </div>
-      <div class="feedback" id="fb"></div>
-      <div class="explain" id="ex"></div>
+      <div class="feedback" id="fb" aria-live="polite" aria-atomic="true"></div>
+      <div class="explain" id="ex" aria-live="polite" aria-atomic="true"></div>
     </div>
   </div>`);
   document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>answerValues(b));
@@ -587,16 +593,16 @@ function closeModal(){ $modal().classList.remove('show'); $modal().innerHTML='';
 function screenShop(){
   applyAccent(); setTopbar(screenHub);
   const perkItems = Object.keys(ITEMS).map(k=>{ const it=ITEMS[k];
-    return `<div class="item" data-perk="${k}">
+    return `<button type="button" class="item" data-perk="${k}">
       <div class="em">${it.icon}</div><div class="nm">${esc(it.name)}</div>
       <div class="s" style="font-size:11px;color:var(--ink-soft)">${esc(it.desc)}</div>
-      <div class="pr">${it.cost} 💎 · own ${S.inventory[k]}</div></div>`; }).join('');
+      <div class="pr">${it.cost} 💎 · own ${S.inventory[k]}</div></button>`; }).join('');
   const cosBySlot = (slot)=> COSMETICS.filter(it=>it.slot===slot).map(it=>{
     const owned=S.cosmetics.includes(it.id), eq=S.equipped[it.slot]===it.id, cur=it.cur==='stars'?'🌟':'💎';
-    return `<div class="item ${owned?'owned':''}" data-cos="${it.id}">
+    return `<button type="button" class="item ${owned?'owned':''}" data-cos="${it.id}">
       ${eq?`<span class="tag eq">On</span>`:owned?`<span class="tag">Own</span>`:''}
       <div class="em">${it.icon}</div><div class="nm">${esc(it.name)}</div>
-      <div class="pr ${it.cur==='stars'?'star':''}">${owned?(eq?'Tap: take off':'Tap: wear'):it.cost+' '+cur}</div></div>`; }).join('');
+      <div class="pr ${it.cur==='stars'?'star':''}">${owned?(eq?'Tap: take off':'Tap: wear'):it.cost+' '+cur}</div></button>`; }).join('');
   render(`<div class="page">
     <h2 class="center">⭐ Shop</h2>
     ${S.profile?`<div class="center" style="font-size:60px;margin:2px 0">${avatarHTML(S.profile.avatar)}</div>`:''}
@@ -705,8 +711,8 @@ function twoPlay(){
     <div class="card">
       <div class="qwrap"><div class="question">${q.qhtml}</div></div>
       <div class="answers" id="answers">${q.options.map(o=>`<button class="ans" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
-      <div class="feedback" id="fb"></div>
-      <div class="explain" id="ex"></div>
+      <div class="feedback" id="fb" aria-live="polite" aria-atomic="true"></div>
+      <div class="explain" id="ex" aria-live="polite" aria-atomic="true"></div>
     </div>
   </div>`);
   document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>twoAnswer(b));

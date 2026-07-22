@@ -1,12 +1,12 @@
 # 📖 Ini's Quest
 
-A Storybook-style learning-adventure game made with love for **Ini** 💛
+A side-scrolling learning-adventure game made with love for **Ini** 💛
 
-**The quest is the whole point.** You choose who you are, enter that world, and are given a
-big, inspiring quest. To move forward, you answer questions — math, reading, science, world
-knowledge — and along the way you meet elders, parents, and friends and choose how to treat
-them. Every chapter tells you what it achieves, and you earn rewards and perks you use on
-the adventure.
+**It is a game you play, not a quiz you click through.** You choose who you are, enter that
+world, and run, jump and duck your way across it. Fog rolls in and blinds you. Gates lock.
+Caves go pitch black. Every part of the journey ends by winning a **tool**, and that tool is
+what gets you past the obstacle in the *next* part. Math is how you get back up when you fall,
+and how you earn the next tool — never a punishment.
 
 **Play it:** https://victorkilanko.com/Ini/
 
@@ -14,41 +14,90 @@ the adventure.
 
 ## How to play
 1. **Choose your character** — Engineer, Pirate, Explorer, Royal, Doctor, Lawyer, Leader, Astronaut.
-2. **Choose your personality** — Dragon, Owl, Cat, Dog, Fox, Unicorn, Lion, Penguin (each gives a special power).
+2. **Choose your avatar** — an animal with a special power, or build a person.
 3. **Enter your name** and step into the world.
-4. **Go on the quest.** Each chapter shows its goal ("gather the planks!") and you answer questions to complete it.
-   - ✅ Right answers build the quest forward and earn 💎 gems.
-   - ❌ Wrong answers gently show you *how to get it* — then you try again.
-   - 💛 Values chapters ask how to treat elders, family, and friends — good choices earn 🌟 Honor Stars.
-5. **Use your perks:** 🔦 Hint Torch, 🗺️ Skip Map, 🛡️ Shield, ⭐ Gem Boost — buy them in the Shop and use them on quests.
+4. **Run the world.** `←` `→` move, `Space` jumps, `↓` ducks, `E` uses a tool. On a tablet, use
+   the on-screen pad.
+   - 💥 Hit a crate, a crab or a pit and you lose a ❤️ — answer one question and you are back on
+     your feet at the last safe spot.
+   - 🎯 The bar above the world always says **what you are doing** and **what you will win**.
+     If something blocks you, it turns red and stays red until you solve it.
+   - 🌫️ Fog, 🕳️ darkness and 🔒 gates need the right tool from your pack. Tap it up top.
+5. **Reach the station** at the end of each part, answer its questions, and **win the next tool**.
 6. **Reach the finale** to win the big reward and a badge for your Trophy Room.
 
+Lose all three hearts and you restart **that part only** — never the whole journey, and you keep
+your pack and your gems.
+
 ## Features
-- 8 character worlds, each a complete signature quest with chapters, clues, and a big reward.
-- Subjects: **Math** (add / subtract / multiply / divide, counting, shapes), **Reading**, **Science**, **World & Geography**.
-- **All-round development:** warm values encounters (respect elders, help family, do chores, honesty, kindness, safety, manners).
+- **8 hand-authored worlds, 48 segments** — each world is its own theme, its own hazards, and its
+  own chain of four tools. A full world runs about 7–10 minutes.
+- Subjects: **Math** (add / subtract / multiply / divide, counting, shapes), **Reading**,
+  **Science**, **World & Geography**.
+- **All-round development:** every world has a kindness beat — respect elders, help a scared
+  child, be fair to everyone — that earns 🌟 Honor Stars.
 - Two currencies: 💎 **Gems** (skills) and 🌟 **Honor Stars** (values). **Shop** for perks + companions.
-- **Read-aloud** button on every question (great for emerging readers), music + sound toggles, calm mode.
-- **Two-player race** mode. Saves your hero, gems, badges, and best streak. Works offline.
-- Storybook look: warm paper tones, cozy "chapters," light + dark aware.
+- **Read-aloud** on every question, music + sound toggles, calm mode, forgiving jump physics
+  (coyote time + input buffering) tuned for an 8-year-old.
+- **Two-player race** mode. Saves your hero, gems, badges and your place in the journey. Works offline.
 
 ---
 
+## The chain (the one rule that matters)
+
+Every world reads as a single sentence, and the sentence has to close:
+
+```
+win 🗺️  →  fog eats 🗺️, win 🪸  →  gate eats 🪸, win 🔦  →  (kindness)
+        →  dark eats 🔦, win 🗝️  →  final gate eats 🗝️  →  💰
+```
+
+**A segment that spends a tool without granting the next one soft-locks the game.** You would only
+find out six minutes into a playthrough, so it is checked automatically instead:
+
+```
+node tools/validate-levels.js       # if you have node
+open tools/validate.html            # otherwise — same checks, in the browser
+```
+
+It walks all eight chains and also catches pits wider than a jump, hazards floating over pits,
+stations sitting over a hole, gates with nowhere to stand, and unknown tool or hazard names.
+**Run it after touching `levels.js`.**
+
 ## Files (no build step — pure static site)
 ```
-index.html   — page skeleton; loads styles.css, content.js, game.js
+index.html   — page skeleton; loads the scripts below in order
 styles.css   — the Storybook design system (colors, type, components)
-content.js   — ALL the game content (characters, quests, questions, values) ← edit this to grow the game
-game.js      — the game engine (screens, question flow, perks, sounds)
+content.js   — characters, quests, question banks, values cards
+levels.js    — THE WORLDS: terrain, hazards, zones, tool chains  ← edit this to grow the game
+engine.js    — the platformer: physics, collision, camera, drawing. Knows nothing about questions.
+world.js     — the quest runner: hearts, the pack, stations, revives. Decides what engine events mean.
+game.js      — screens, save file, question generators, shop, trophies, sounds
+sw.js        — offline cache
+tools/       — the level validator
 ```
 
-## How to add more (edit `content.js`)
-The top of `content.js` has a full recipe. In short:
-- **Add a character/quest:** copy one `{...}` block in `CHARACTERS`, change the title/icon/goal/reward,
-  and edit its `stages` (types: `skill`, `values`, `finale`). If you use a new `badge` id, add it to `BADGES`.
-- **Add a question:** append `{ q, o:[four choices], a:'the right one', ex:'why' }` to `SCIENCE`, `READING`, or `WORLD`.
-- **Add a values lesson:** append the same shape to `VALUES`.
+The split matters: `engine.js` reports *"you hit a crab"* and *"you are blocked by a zone"*.
+`world.js` decides that means *lose a heart, ask a question*. Keep it that way.
 
-After editing, save the file, commit, and push — the live site updates in about a minute.
+## How to add more
+
+**A new question** — append `{ q, o:[four choices], a:'the right one', ex:'why' }` to `SCIENCE`,
+`READING`, `WORLD` or `VALUES` in `content.js`.
+
+**A new world** — add the character to `CHARACTERS` in `content.js`, then add a matching world to
+`LEVELS` in `levels.js`. Copy an existing world and keep its shape:
+
+- six segments: **tool → fog → gate → kindness → dark → finale**
+- four tools in `TOOLS`, each with a `use:` line that says what it is for
+- `seg({...})` builds the terrain for you — give it `length` and `pits:[x, ...]` and it guarantees
+  the gaps are jumpable and every pit has a rescue platform
+- hazards come from the roster at the bottom of `engine.js`, in four roles: **blocker** (jump it),
+  **walker** (`patrol:[a,b]`, time it), **floater** (run under), **bar** (`duck:true`, duck it)
+
+Then run the validator. If a character has no world, `buildLevel()` generates a playable one that
+still honours the chain, so the game never breaks — but a hand-authored world is always better.
+
+After editing, save, commit, and push — the live site updates in about a minute.
 
 Made for Ini by Dad. 💜

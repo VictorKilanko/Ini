@@ -28,8 +28,8 @@
   --r-lg:26px; --r-md:18px; --r-sm:12px;
   --shadow:0 10px 26px rgba(90,60,30,.14);
   --shadow-sm:0 4px 12px rgba(90,60,30,.10);
-  --disp:'Fraunces',Georgia,'Times New Roman',serif;
-  --body:'Nunito',ui-rounded,'Segoe UI',system-ui,sans-serif;
+  --disp:'Fraunces',Georgia,'Cambria','Times New Roman',serif;
+  --body:'Nunito',ui-rounded,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -208,7 +208,9 @@ label.small{display:block; font-size:13px; font-weight:800; color:var(--ink-soft
 /* ---------- shop / trophy ---------- */
 .shelf{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
 .item{position:relative; text-align:center; background:var(--card); border:2px solid var(--line);
-      border-radius:var(--r-md); padding:14px 8px; box-shadow:var(--shadow-sm); cursor:pointer;}
+      border-radius:var(--r-md); padding:14px 8px; box-shadow:var(--shadow-sm); cursor:pointer;
+      font:inherit; color:var(--ink); width:100%;}
+.item:focus-visible{outline:3px solid var(--accent); outline-offset:2px;}
 .item .em{font-size:36px;}
 .item .nm{font-weight:800; font-size:14px; margin:2px 0;}
 .item .pr{font-size:13px; font-weight:800; color:var(--gem);}
@@ -264,3 +266,143 @@ label.small{display:block; font-size:13px; font-weight:800; color:var(--ink-soft
 
 .footnote{text-align:center; color:var(--ink-soft); font-size:12px; margin-top:16px;}
 .hidden{display:none !important;}
+
+/* ==========================================================================
+   THE PANEL — slides up over the map
+   ========================================================================== */
+.panel{position:fixed; left:0; right:0; bottom:0; z-index:20; padding:10px;
+       transform:translateY(104%); transition:transform .34s cubic-bezier(.3,.9,.3,1);
+       pointer-events:none;}
+.panel.show{transform:translateY(0); pointer-events:auto;}
+.panel .pbox{max-width:var(--w,640px); margin:0 auto; background:var(--card);
+       border:3px solid var(--line); border-radius:var(--r-lg) var(--r-lg) var(--r-md) var(--r-md);
+       box-shadow:0 -12px 34px rgba(90,60,30,.22); padding:16px 16px 18px;
+       max-height:78vh; overflow-y:auto;}
+.panel h3{font-family:var(--disp); font-weight:600; font-size:clamp(20px,5.4vw,26px);
+       text-align:center; margin:2px 0 6px;}
+.pico{font-size:56px; text-align:center; line-height:1;}
+.pico.pop{animation:popin .55s cubic-bezier(.2,1.5,.4,1);}
+@keyframes popin{0%{transform:scale(.2) rotate(-18deg); opacity:0}100%{transform:scale(1) rotate(0); opacity:1}}
+.ptext{text-align:center; font-size:clamp(15px,4vw,17px); line-height:1.5;
+       color:var(--ink); margin:6px 0 12px;}
+.pask{text-align:center; font-size:14px; font-weight:800; color:var(--accent); margin:4px 0 8px;}
+/* a gate hint is a nudge, not a headline */
+.panel.gate .feedback{font-size:15px; line-height:1.45; min-height:0; margin-top:8px;}
+.panel.story .pbox,.panel.won .pbox,.panel.gate .pbox{max-height:56vh;}
+
+/* task panel header */
+.ptop{display:flex; justify-content:space-between; align-items:center; gap:8px;
+      flex-wrap:wrap; margin-bottom:4px;}
+.pnode{font-weight:800; font-size:14px;}
+.pprize{font-size:12px; font-weight:800; color:var(--accent); background:var(--accent-soft);
+        padding:3px 9px; border-radius:99px;}
+.ppurpose{font-size:13px; color:var(--ink-soft); text-align:center; margin:2px 0 8px; line-height:1.4;}
+.pips{text-align:center; letter-spacing:3px; font-size:13px; margin-bottom:6px;}
+.pips .pipn{letter-spacing:0; font-size:12px; font-weight:800; color:var(--ink-soft); margin-left:4px;}
+.vq{font-size:clamp(18px,4.8vw,24px);}
+.vans{font-size:clamp(15px,3.9vw,18px);}
+
+/* shop-bought helpers, clearly separated from the pack */
+.helpers{display:flex; align-items:center; justify-content:center; gap:8px;
+         flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:2px dashed var(--line);}
+.hlabel{font-size:11px; font-weight:800; color:var(--ink-soft); text-transform:uppercase;
+        letter-spacing:.5px;}
+
+@media (max-width:520px){
+  .viewport{height:clamp(260px,40vh,340px);}
+  .mnode .ml{max-width:80px; font-size:9px;}
+  .hero{font-size:28px;}
+}
+
+/* ==========================================================================
+   THE PLAYABLE WORLD  (engine.js + world.js)
+   ========================================================================== */
+body.playing #app{justify-content:flex-start; padding:60px 10px 6px;}
+.play{width:100%; max-width:1000px; min-width:0;}
+
+/* --- top strip: hearts | where you are | pack --- */
+.phud{display:flex; align-items:center; gap:10px; padding:7px 12px; margin-bottom:8px;
+      background:var(--card); border:2px solid var(--line); border-radius:var(--r-md);
+      box-shadow:var(--shadow-sm);}
+.hearts{display:flex; gap:2px; font-size:19px; flex:0 0 auto;}
+.hrt{transition:transform .2s, opacity .2s;}
+.hrt.gone{opacity:.45; transform:scale(.82);}
+.segname{flex:1 1 auto; text-align:center; font-weight:800; font-size:13px;
+         color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.pack{display:flex; gap:5px; flex:0 0 auto;}
+.ptool{display:grid; place-items:center; width:38px; height:38px; font-size:20px;
+       border-radius:var(--r-sm); border:2px dashed var(--line); background:transparent;
+       font-family:inherit; color:var(--ink); padding:0;}
+.ptool.empty{opacity:.38;}
+.ptool.have{border-style:solid; border-color:var(--good); background:var(--good-soft); cursor:pointer;}
+.ptool.spent{border-style:solid; opacity:.4;}
+.ptool.pick{animation:toolnudge 1.3s ease-in-out infinite;}
+.ptool.have:focus-visible{outline:3px solid var(--accent); outline-offset:2px;}
+@keyframes toolnudge{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.08)}}
+
+/* --- the canvas --- */
+.stage{position:relative; border-radius:var(--r-lg); overflow:hidden;
+       border:3px solid var(--line); box-shadow:var(--shadow); background:#cdeff4;
+       transition:filter .3s;}
+.stage.dim{filter:saturate(.7) brightness(.9);}
+.stage canvas{display:block; width:100%; height:auto; aspect-ratio:960/400; touch-action:none;}
+
+/* --- on-screen controls (touch); hidden once a keyboard is used --- */
+.pad{position:absolute; inset:auto 0 0 0; display:flex; justify-content:space-between;
+     padding:10px 12px 12px; pointer-events:none;}
+.dpad,.abtn{display:flex; gap:10px; pointer-events:auto;}
+.pbtn{width:62px; height:62px; border-radius:50%; font-size:24px; font-family:inherit;
+      border:none; color:#fff; background:rgba(35,30,25,.42); backdrop-filter:blur(3px);
+      box-shadow:0 3px 10px rgba(0,0,0,.25); cursor:pointer; touch-action:none;
+      display:grid; place-items:center; transition:transform .07s, background .12s;}
+.pbtn.down{transform:scale(.9); background:rgba(35,30,25,.68);}
+.pbtn.jump{background:rgba(63,157,90,.62);}
+.pbtn.duck{background:rgba(47,127,191,.55);}
+/* Touch pad is for touch devices. Show it only on coarse pointers, and hide it
+   the moment a keyboard is used (a tablet with a keyboard case gets both). */
+.pad{display:none;}
+@media (pointer:coarse){ .pad{display:flex;} }
+body.has-kb .pad{display:none;}
+
+.keyhint{text-align:center; font-size:12px; color:var(--ink-soft); margin:8px 0 0;}
+@media (pointer:coarse){ .keyhint{display:none;} }
+
+/* --- toast: zone hints that must not steal the screen --- */
+.toast{position:fixed; left:50%; top:70px; transform:translate(-50%,-14px);
+       background:var(--ink); color:var(--paper); font-weight:800; font-size:14px;
+       padding:11px 18px; border-radius:999px; box-shadow:var(--shadow); z-index:30;
+       opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; max-width:88vw;
+       text-align:center;}
+.toast.show{opacity:1; transform:translate(-50%,0);}
+
+.perfect{text-align:center; font-weight:800; color:var(--good); font-size:15px;
+         background:var(--good-soft); border-radius:999px; padding:7px 14px; margin:8px 0;}
+
+@media (max-width:560px){
+  .pbtn{width:56px; height:56px; font-size:21px;}
+  .segname{font-size:11px;}
+  .ptool{width:32px; height:32px; font-size:17px;}
+}
+
+/* --- objective bar: what am I doing, what do I get (always visible) --- */
+.objbar{display:flex; align-items:center; justify-content:space-between; gap:10px;
+        flex-wrap:wrap; padding:7px 14px; margin-bottom:8px; border-radius:var(--r-md);
+        background:var(--accent-soft); border:2px solid var(--accent);
+        font-size:13px; font-weight:800; transition:background .2s, border-color .2s;}
+.objbar .obj{color:var(--ink);}
+.objbar .prize{color:var(--accent); background:var(--card); border-radius:999px;
+               padding:3px 11px; white-space:nowrap;}
+.objbar.urgent{background:var(--wrong-soft); border-color:var(--wrong);
+               animation:urgentpulse 1.4s ease-in-out infinite;}
+.objbar.urgent .obj{color:var(--wrong);}
+@keyframes urgentpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
+
+/* --- the segment briefing: goal / need / reward --- */
+.brief{background:var(--paper-2); border-radius:var(--r-md); padding:10px 12px; margin:10px 0 4px;}
+.brow{display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding:5px 0; font-size:14px; border-bottom:1px dashed var(--line);}
+.brow:last-child{border-bottom:none;}
+.bk{font-weight:800; color:var(--ink-soft); white-space:nowrap; font-size:12px;
+    text-transform:uppercase; letter-spacing:.4px;}
+.bv{font-weight:800; color:var(--ink); text-align:right;}
+@media (max-width:520px){ .objbar{font-size:11px; padding:6px 10px;} .bv{font-size:13px;} }

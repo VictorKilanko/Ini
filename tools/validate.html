@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ini's Quest — level check</title>
+<style>
+  body{ font:14px/1.5 ui-monospace,Consolas,monospace; background:#14171f; color:#d7dbe4;
+        margin:0; padding:24px }
+  h1{ font-size:18px; color:#fff; margin:0 0 4px }
+  p.sub{ color:#8b94a7; margin:0 0 18px }
+  pre{ white-space:pre-wrap; margin:0 }
+  .fail{ color:#ff7b7b; font-weight:700 }
+  .warn{ color:#ffcc66 }
+  .ok{ color:#7ee08a; font-weight:700 }
+  #verdict{ font-size:16px; font-weight:700; padding:12px 14px; border-radius:8px;
+            margin-bottom:16px; background:#1d222d }
+</style>
+</head>
+<body>
+  <h1>Ini's Quest — level check</h1>
+  <p class="sub">Walks every world's tool chain and terrain. Open this file directly; no server needed.</p>
+  <div id="verdict">running…</div>
+  <pre id="out"></pre>
+
+  <script>
+    /* A redeclaration error in any script below kills that whole file
+       silently and this page just sits on "running…". Surface it instead. */
+    window.__loadErrors = [];
+    window.addEventListener('error', e => {
+      window.__loadErrors.push(
+        (e.filename||'?').split('/').pop() + ':' + e.lineno + ' — ' + e.message);
+      const v = document.getElementById('verdict');
+      if(v){ v.className = 'fail';
+             v.textContent = 'SCRIPT ERROR — ' + window.__loadErrors.join(' | '); }
+    });
+  </script>
+
+  <!-- engine.js is loaded only for its HAZARDS table. It defines things on
+       load but starts nothing until world.js calls ENG.mount(), so pulling it
+       in here is safe and keeps one source of truth for hazard sizes. -->
+  <script src="../content.js"></script>
+  <script src="../levels.js"></script>
+  <script src="../engine.js"></script>
+  <script src="validate-levels.js"></script>
+  <script>
+    const r = window.validateLevels();
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    document.getElementById('out').innerHTML = r.out.map(l =>
+      l.kind === 'fail' ? `<span class="fail">  ✗ ${esc(l.msg)}</span>`
+    : l.kind === 'warn' ? `<span class="warn">  ! ${esc(l.msg)}</span>`
+    : esc(l.msg)).join('\n');
+    const v = document.getElementById('verdict');
+    v.className = r.errors ? 'fail' : 'ok';
+    v.textContent = r.errors
+      ? `FAIL — ${r.errors} error(s), ${r.warnings} warning(s)`
+      : `PASS — ${r.segCount} segments clean, ${r.warnings} warning(s)`;
+  </script>
+</body>
+</html>
